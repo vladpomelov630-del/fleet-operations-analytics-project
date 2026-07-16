@@ -65,14 +65,12 @@ This dataset's monthly mileage tells a different story: values range from 3,310 
 
 The rest of the messiest, most instructive part of this project — getting the data into a trustworthy state:
 
-- **Orphaned foreign keys.** Some `trips`/`fuel_purchases`/`safety_incidents` rows referenced a `driver_id` or `truck_id` that didn't exist in the dimension tables. Rather than silently dropping those rows or letting the `ALTER TABLE ADD CONSTRAINT` step fail outright, missing values were first backfilled by cross-referencing related fact tables (e.g. recovering a trip's driver from its associated fuel purchase), then any still-unresolved rows were routed to an explicit `UNKNOWN_DRV` / `UNKNOWN_TRK` / `UNKNOWN_TRL` placeholder record — keeping the row (and its revenue/mileage) in the dataset instead of quietly losing it, while making the gap visible and queryable rather than hidden.
-- **Driver identity ambiguity.** The active-driver count (`124` unique `driver_id`s with no termination date) didn't match the unique-name count (`106`). Rather than assuming either "duplicate people" or "coincidental name overlap," this was resolved by checking whether same-name drivers also shared a `date_of_birth` (which can't change) — the deciding signal for whether two rows are the same real person or two different people who happen to share a name.
-- **Cross-tool CSV loading bugs.** Hit three distinct failure modes loading the same data through different tools: `psql`'s `\copy` meta-command doesn't exist over DBeaver's JDBC connection; server-side `COPY FROM` can fail on Windows if the Postgres service account lacks OS-level read access to the file path; and DBeaver's own GUI import wizard mis-parsed a fractional-second timestamp column. Each needed a different fix rather than one blanket solution — the timestamp column, specifically, was reloaded through actual `psql`, which parses ISO timestamps of any precision natively.
+- **Orphaned foreign keys.** Some `trips`/`fuel_purchases`/`safety_incidents` rows referenced a `driver_id` or `truck_id` that didn't exist in the dimension tables. Rather than silently dropping those rows or letting the `ALTER TABLE ADD CONSTRAINT` step fail outright, missing values were first tried to backfill by cross-referencing related fact tables (e.g. recovering a trip's driver from its associated fuel purchase), then any still-unresolved rows were routed to an explicit `UNKNOWN_DRV` / `UNKNOWN_TRK` / `UNKNOWN_TRL` placeholder record — keeping the row (and its revenue/mileage) in the dataset instead of quietly losing it, while making the gap visible and queryable rather than hidden.
+- **Driver identity ambiguity.** The active-driver count (`124` unique `driver_id`s with no termination date) didn't match the unique-name count (`106`). Rather than assuming either "duplicate people" or "coincidental name overlap," this was resolved by checking whether same-name drivers also shared a `date_of_birth` (which can't change) — the deciding signal for whether two rows are the same real person or two different people who happen to share a name. Additionally, city_of_residence was cross-referenced to confirm whether these were duplicate entries for the same individual or different people sharing a name.
 
 ## Known limitations
 
 - This dataset is synthetically generated, and has noticeably lower variance across drivers than a real fleet would — on-time rates and revenue-per-mile cluster in a fairly narrow band. That caps how dramatic any single "top driver" finding can look; the same pipeline and dashboard would tell a richer story on real operational data.
-- `delivery_events.scheduled_datetime` / `actual_datetime` are currently stored as `TEXT` rather than `TIMESTAMP` (a workaround for a GUI import bug — see above) — worth a follow-up migration.
 
 ## Next steps
 
@@ -81,7 +79,7 @@ The rest of the messiest, most instructive part of this project — getting the 
 
 ## Data source
 
-Synthetic trucking/logistics dataset sourced from Kaggle: **[ADD: exact dataset name and URL here]**
+Logistics Operations Database sourced from Kaggle: https://www.kaggle.com/datasets/yogape/logistics-operations-database/data
 
 ## Reproducing this locally
 
